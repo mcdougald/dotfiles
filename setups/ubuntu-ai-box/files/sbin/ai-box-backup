@@ -22,10 +22,12 @@ fail() {
   exit 1
 }
 trap 'fail "line $LINENO: $BASH_COMMAND"' ERR
+mountpoint -q "$AI_ROOT" || fail "missing data mount $AI_ROOT; refusing an incomplete snapshot and retention run"
+[[ -s "$AI_ROOT/compose.yaml" && -s "$AI_ROOT/.env" ]] || fail "stack configuration missing on $AI_ROOT"
 
 # Model manifest instead of weights.
 mkdir -p "$AI_ROOT/manifests"
-if curl -fsS -m 5 http://127.0.0.1:11434/api/tags -o "$AI_ROOT/manifests/ollama-models.json.tmp"; then
+if curl --noproxy '*' -fsS -m 5 http://127.0.0.1:11434/api/tags -o "$AI_ROOT/manifests/ollama-models.json.tmp"; then
   mv -f "$AI_ROOT/manifests/ollama-models.json.tmp" "$AI_ROOT/manifests/ollama-models.json"
 fi
 
@@ -35,7 +37,7 @@ if [[ -f "$AI_ROOT/open-webui/webui.db" ]] && command -v sqlite3 >/dev/null; the
 fi
 
 paths=()
-for p in "$AI_ROOT/compose.yaml" "$AI_ROOT/.env" "$AI_ROOT/open-webui" "$AI_ROOT/litellm" \
+for p in "$AI_ROOT/compose.yaml" "$AI_ROOT/.env" "$AI_ROOT/open-webui" "$AI_ROOT/litellm" "$AI_ROOT/adapters" \
          "$AI_ROOT/manifests" "$AI_ROOT/ops-log.md" /etc/local-ai /etc/nut /etc/ssh/sshd_config.d \
          /etc/docker/daemon.json; do
   [[ -e "$p" ]] && paths+=("$p")

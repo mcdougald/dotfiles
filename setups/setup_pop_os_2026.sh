@@ -381,8 +381,7 @@ main() {
   else
     install_brew_packages "${BREW_PACKAGES[@]}"
     # Docker Engine comes from Docker's apt repo, never Linuxbrew: brew's docker CLI would
-    # shadow /usr/bin/docker on PATH. The AI box installs Docker + the NVIDIA runtime in
-    # `ai-box docker` and sets SKIP_DOCKER=1 here.
+    # shadow /usr/bin/docker on PATH. The headless AI box has its own installer.
     if [[ "${SKIP_DOCKER:-0}" != "1" ]]; then
       install_docker_engine
     fi

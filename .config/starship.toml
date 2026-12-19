@@ -1,8 +1,12 @@
 "$schema" = "https://starship.rs/config-schema.json"
 
-format = """$os$username$directory$git_branch$git_status$docker_context$aws$gcloud$kubernetes$nodejs$python$rust$golang$package$jobs$cmd_duration$line_break$character"""
+format = """$os$username$hostname$directory$git_branch$git_status$docker_context$aws$gcloud$kubernetes$nodejs$python$rust$golang$package$jobs$cmd_duration$line_break$character"""
 
 command_timeout = 2000
+
+[hostname]
+ssh_only = true
+format = "[$hostname](bold cyan) "
 
 [character]
 success_symbol = "[❯](bold green) "

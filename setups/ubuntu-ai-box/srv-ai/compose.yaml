@@ -18,10 +18,13 @@ services:
     image: ollama/ollama:${OLLAMA_VERSION:?pin OLLAMA_VERSION in /srv/ai/.env}
     container_name: ollama
     restart: unless-stopped
+    mem_limit: ${OLLAMA_MEM_LIMIT:-28g}
+    cpus: ${OLLAMA_CPUS:-12}
     ports:
       - "127.0.0.1:11434:11434"
     environment:
       OLLAMA_HOST: "0.0.0.0:11434"          # inside the container; published on loopback only
+      OLLAMA_NO_CLOUD: "1"
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
       OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
       OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
@@ -53,7 +56,8 @@ services:
       ollama:
         condition: service_healthy
     ports:
-      - "127.0.0.1:3000:8080"
+      # Leave 3000 and 4000 free for portfolio-v5.
+      - "127.0.0.1:13000:8080"
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
       # Persisted secret: without it the container regenerates one on every recreate and
@@ -82,7 +86,7 @@ services:
     container_name: litellm
     restart: unless-stopped
     ports:
-      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:14000:4000"
     # Provider keys + LITELLM_MASTER_KEY: root-owned, mode 600, outside git.
     env_file:
       - path: /etc/local-ai/litellm.env

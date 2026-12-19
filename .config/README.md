@@ -163,9 +163,14 @@ connection reuse). The terminal, Remote-SSH, git and mosh all use it.
 bash "$DOTFILES/.config/link-linux.sh"
 ```
 
-Headless-safe. Links tmux, git ignore, bat, fd, ripgrep, lazygit, helix, zellij, mise, direnv,
-starship, herdr and opencode into XDG paths, then runs `claude/install.sh`. Used by
-`setups/ubuntu-ai-box/ai-box devbox`.
+The default links tmux, git ignore, bat, fd, ripgrep, lazygit, Helix, Zellij, Ruff, mise,
+direnv, Starship, Herdr and OpenCode into XDG paths, then runs `claude/install.sh`.
+Linux Zellij uses terminal clipboard support over SSH.
+
+For the server use [`ai-box devbox`](../setups/ubuntu-ai-box/README.md#developer-workstation).
+It calls this linker with `--ai-box`, adds `~/.zshenv`, `~/.zshrc` and `~/.local/bin/ai-box`,
+and selects the server-specific mise, direnv and Ollama/OpenCode settings. The server
+uses mise fragments under `conf.d` so your own `mise/config.toml` can override them.
 
 ## One-shot macOS linker
 

@@ -29,7 +29,7 @@
 `shell` `ide` `editor`
 
 A curated collection of development configuration files, themes, agent setups, and bootstrap
-scripts for macOS and Pop!_OS development environments.
+scripts for macOS, Pop!_OS and a headless Ubuntu development server.
 
 ## 📞 Contact
 
@@ -69,6 +69,7 @@ machines and operating systems.
 │   ├── opencode/             # opencode: config, TUI, AGENTS.md, agents, commands
 │   ├── claude/               # Claude Code: portable base settings + merge installer, statusline
 │   ├── tmux/ ssh/            # tmux for the SSH dev box; laptop-side `Host devbox` example
+│   ├── zsh/                  # Headless SSH login and interactive shell
 │   ├── agents/               # AGENTS.md template for any repo
 │   ├── copilot/              # GitHub Copilot settings fragment
 │   ├── antigravity/          # Antigravity User settings + keybindings
@@ -135,17 +136,20 @@ machines and operating systems.
 
 ### Headless Ubuntu local-AI box
 
-A 24/7 Ubuntu Server box (RTX 3090, Ollama + Open WebUI, Tailscale-only, SSH dev
-workstation). It's provisioned in gated stages that follow the build runbook:
+For the RTX 3090 machine, follow the [Ubuntu Server runbook](setups/ubuntu-ai-box/README.md).
+It covers the two NVMe drives, the console and SSH checks, local inference and recovery.
+Run each stage separately. For an already provisioned Ubuntu host, install just the
+[developer environment](setups/ubuntu-ai-box/README.md#developer-workstation) as your normal user.
 
 ```bash
 cd setups/ubuntu-ai-box
-./ai-box check     # read-only acceptance report; run between stages
-./ai-box base | nvidia | access | docker | stack | bench <model> | ops | devbox
+./ai-box check               # read-only host report
+./ai-box devbox --agents     # omit --agents to skip Claude Code, Codex, OpenCode and RTK
+./ai-box dev-check           # shell, CLI and runtime checks
 ```
 
-See [`setups/ubuntu-ai-box/README.md`](setups/ubuntu-ai-box/README.md). Laptop side: copy
-[`.config/ssh/config.devbox.example`](.config/ssh/config.devbox.example) into `~/.ssh/config`.
+On the laptop, adapt the [SSH example](.config/ssh/config.devbox.example) in `~/.ssh/config`.
+Run `ssh devbox`, then `work` to pick a project and attach to its tmux session.
 
 ## 🤖 AI Coding Agents
 

@@ -1,0 +1,7 @@
+// SSH terminals use OSC 52. There is no macOS pbcopy on the server.
+theme "tokyo-night-storm"
+default_layout "dev"
+show_release_notes false
+session_serialization true
+scroll_buffer_size 50000
+support_kitty_keyboard_protocol true

@@ -7,17 +7,20 @@ Config for [opencode](https://opencode.ai) — the terminal AI coding agent.
 | File | Purpose |
 | --- | --- |
 | `opencode.json` | Agent/runtime config: models, permissions, LSP, formatters, MCP. |
+| `ai-box.json` | Server profile for OpenCode 2 with the loopback Ollama provider and local Qwen default. |
 | `tui.json` | Terminal-only preferences: theme, keybinds, notifications. |
 | `AGENTS.md` | Global instructions loaded into every session. |
 | `agent/*.md` | Custom subagents (`@review`, `@debug`). |
 | `command/*.md` | Slash commands (`/commit`, `/review`, `/test`, `/explain`). |
 
-Both JSON files are **JSONC** — opencode allows comments and trailing commas,
+`opencode.json` and `tui.json` use **JSONC** — opencode allows comments and trailing commas,
 which is why they are annotated inline.
 
 ## Install
 
-Handled by the repo linker:
+For the Ubuntu server, [run `ai-box devbox --agents`](../../setups/ubuntu-ai-box/README.md#developer-workstation).
+It links `ai-box.json` as the global config. Verify the model with `opencode models`
+after the first local model pull. The settings and installation below cover the desktop profile.
 
 ```bash
 bash "$DOTFILES/.config/link-macos.sh"

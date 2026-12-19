@@ -7,9 +7,9 @@ gui:
   skipStashWarning: true
   showIcons: true
 git:
-  paging:
-    colorArg: always
-    pager: less -F -X
+  diffRenderers:
+    - colorArg: always
+      command: less -F -X
   parseEmoji: true
   disableForcePushing: false
 update:

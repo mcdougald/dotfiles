@@ -1,0 +1,5 @@
+# Optional agent CLIs. No credentials or provider configuration here.
+[tools]
+codex = "0.179.0"
+opencode = "2.6.4"
+rtk = "1.4.0"

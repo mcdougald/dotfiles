@@ -1,0 +1,17 @@
+# ~/.config/mise/conf.d/ai-box.toml. Personal config.toml and projects can override.
+[tools]
+# Match portfolio-v5/mise.toml and package.json. Update together with the monorepo.
+node = "22"
+pnpm = "10.34.5"
+python = "3.13"
+go = "1"
+rust = "stable"
+uv = "0.14.0"
+ruff = "0.17.8"
+gh = "2.108.0"
+lazygit = "0.68.0"
+starship = "1.28.0"
+atuin = "18.29.0"
+yq = "4.55.1"
+helix = "25.07.1"
+zellij = "0.46.1"

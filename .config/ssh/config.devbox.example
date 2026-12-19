@@ -3,6 +3,9 @@
 # AI box the same way — over the tailnet only (software-stack.md, "Terminal-first access").
 #
 #   ssh devbox            # then `tm` to reattach the persistent tmux session
+#   ssh devbox ai-box dev-check
+#   ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:3000:127.0.0.1:3000 devbox
+#   ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:11434:127.0.0.1:11434 devbox
 #   mosh devbox -- tmux new -A -s main   # roaming / flaky hotel Wi-Fi
 Host devbox
   HostName <box-name>.<tailnet>.ts.net   # MagicDNS name: tailscale status

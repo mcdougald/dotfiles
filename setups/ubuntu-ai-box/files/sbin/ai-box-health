@@ -71,6 +71,11 @@ xids="$(journalctl -k --since "@$last_run" --no-pager -q 2>/dev/null | grep -i '
 [[ -n "$xids" ]] && notify "GPU Xid error" "$xids" 5 rotating_light
 
 # --------------------------------------------------------------- disks ---
+if mountpoint -q "$AI_ROOT"; then
+  check storage ok "$AI_ROOT mounted"
+else
+  check storage bad "$AI_ROOT not mounted; inspect the data drive before restarting Docker" 5
+fi
 for mnt in / "$AI_ROOT"; do
   mountpoint -q "$mnt" || continue
   pct="$(df --output=pcent "$mnt" | tail -1 | tr -dc '0-9')"
@@ -88,8 +93,11 @@ done
 
 # ---------------------------------------------------------- containers ---
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  check docker ok "Docker engine available"
+  declare -A seen=()
   while read -r name st health restarts; do
     [[ -z "$name" ]] && continue
+    seen["$name"]=1
     if [[ "$st" != running || "$health" == unhealthy ]]; then
       check "container:$name" bad "$name is $st (health: $health)" 4
     else
@@ -101,11 +109,18 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   done < <(docker ps -a --filter label=com.docker.compose.project=ai --format '{{.Names}}' \
     | xargs -r docker inspect -f '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}} {{.RestartCount}}' \
     | sed 's#^/##')
+  for name in ollama open-webui; do
+    [[ -n "${seen[$name]:-}" ]] || check "container:$name" bad "$name is missing from the AI stack" 5
+  done
+else
+  check docker bad "Docker unavailable; check the data mount and docker.service" 5
 fi
 
 # ----------------------------------------------------------------- UPS ---
-if command -v upsc >/dev/null 2>&1 && ups="$(upsc ups@localhost ups.status 2>/dev/null)"; then
-  if [[ "$ups" == *OB* || "$ups" == *LB* ]]; then
+if command -v upsc >/dev/null 2>&1; then
+  if ! ups="$(upsc ups@localhost ups.status 2>/dev/null)"; then
+    check ups bad "Cannot read UPS status; check USB and NUT" 4
+  elif [[ "$ups" == *OB* || "$ups" == *LB* ]]; then
     check ups bad "UPS status $ups, charge $(upsc ups@localhost battery.charge 2>/dev/null)%, runtime $(upsc ups@localhost battery.runtime 2>/dev/null)s" 5
   else
     check ups ok "UPS on line power ($ups)"

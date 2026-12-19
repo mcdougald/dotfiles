@@ -13,18 +13,9 @@
   // summaries) — keep it fast and cheap.
   "small_model": "openai/gpt-5.4-mini",
 
-  // Local models on the AI box (setups/ubuntu-ai-box). Ollama speaks the OpenAI API.
-  // On the box itself use http://127.0.0.1:11434/v1; from the laptop, run
-  // `ai-box stack --serve-ollama` on the box and use its tailnet name. Uncomment to add:
-  //   "provider": {
-  //     "devbox": {
-  //       "npm": "@ai-sdk/openai-compatible",
-  //       "name": "AI box (Ollama)",
-  //       "options": { "baseURL": "http://127.0.0.1:11434/v1" },
-  //       "models": { "qwen3:14b": { "name": "Qwen3 14B (local)" } }
-  //     }
-  //   },
-  // Claude Code can't use these: it only routes to Claude models.
+  // The server links ai-box.json in place of this desktop profile. To use its models
+  // from the laptop, tunnel the loopback API and select Ollama in OpenCode 2:
+  // ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:11434:127.0.0.1:11434 devbox
 
   // Subagents may not spawn their own subagents. Raise to 2 only if you
   // deliberately want nested fan-out.

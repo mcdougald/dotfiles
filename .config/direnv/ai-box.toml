@@ -1,0 +1,4 @@
+# Review .envrc before direnv allow. Never pick up a service's .env by changing directory.
+[global]
+load_dotenv = false
+strict_env = true

@@ -69,7 +69,7 @@ if [[ "$MODE" == "--check" ]]; then
 fi
 
 mkdir -p "$CLAUDE_DIR" "$BACKUPS"
-ts="$(date +%Y%m%d%H%M%S)"
+ts="$(date +%Y%m%d%H%M%S)-$$"
 
 # An older link-macos.sh symlinked settings.json to the repo. Materialise it first so the
 # merge writes a real file and the repo copy stays the portable base.
@@ -77,17 +77,19 @@ if [[ -L "$LIVE" ]]; then
   cp -L "$LIVE" "$BACKUPS/settings.json.$ts.from-symlink"
   rm "$LIVE"
 fi
-backup_note="no previous file"
-if [[ -f "$LIVE" ]]; then
-  cp -p "$LIVE" "$BACKUPS/settings.json.$ts"
-  backup_note="backup: $BACKUPS/settings.json.$ts"
+if [[ -f "$LIVE" ]] && cmp -s <(jq -S . <<<"$live") <(jq -S . <<<"$merged"); then
+  echo "settings.json already in sync ($OS)"
+else
+  backup_note="no previous file"
+  if [[ -f "$LIVE" ]]; then
+    cp -p "$LIVE" "$BACKUPS/settings.json.$ts"
+    backup_note="backup: $BACKUPS/settings.json.$ts"
+  fi
+  tmp="$(mktemp "$CLAUDE_DIR/.settings.json.XXXXXX")"
+  jq . <<<"$merged" >"$tmp"
+  mv -f "$tmp" "$LIVE"
+  echo "Merged settings.json ($OS) into $LIVE ($backup_note)"
 fi
-tmp="$(mktemp "$CLAUDE_DIR/.settings.json.XXXXXX")"
-jq . <<<"$merged" >"$tmp"
-chmod 0644 "$tmp"
-mv -f "$tmp" "$LIVE"
-overlay=""; [[ -f "$SRC/settings.$OS.json" ]] && overlay=" + settings.$OS.json"
-echo "Merged settings.json$overlay into $LIVE ($backup_note)"
 
 # Repo-owned files: symlink, backing up a differing real file.
 link() {
