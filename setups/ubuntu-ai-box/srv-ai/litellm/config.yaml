@@ -1,0 +1,33 @@
+# /srv/ai/litellm/config.yaml — seeded once by `ai-box stack`; edit on the box.
+# Local LiteLLM gateway (runbook Tasks 11-12): Open WebUI talks only to this, so provider
+# keys never sit in the UI. Keys come from /etc/local-ai/litellm.env (mode 600):
+#   LITELLM_MASTER_KEY=sk-<random>     OPENAI_API_KEY=...  ANTHROPIC_API_KEY=...  GEMINI_API_KEY=...
+#
+# Name every route for its data boundary. Use the live model catalogs on setup day
+# (OpenAI GET /v1/models, Google models.list, Anthropic's models page), pin exact IDs for
+# automated workflows, and set hard monthly budgets on each provider key.
+model_list:
+  - model_name: local-qwen3-14b
+    litellm_params:
+      model: ollama_chat/qwen3:14b
+      api_base: http://ollama:11434
+
+  # - model_name: frontier-anthropic-<live-model-id>
+  #   litellm_params:
+  #     model: anthropic/<live-model-id>
+  #     api_key: os.environ/ANTHROPIC_API_KEY
+  # - model_name: frontier-openai-<live-model-id>
+  #   litellm_params:
+  #     model: openai/<live-model-id>
+  #     api_key: os.environ/OPENAI_API_KEY
+  # - model_name: frontier-google-<stable-model-id>
+  #   litellm_params:
+  #     model: gemini/<stable-model-id>
+  #     api_key: os.environ/GEMINI_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  drop_params: true
+  telemetry: false

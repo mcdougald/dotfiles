@@ -58,8 +58,6 @@ BREW_PACKAGES=(
   bun
   deno
   direnv
-  docker
-  docker-compose
   duf
   dust
   eza
@@ -227,7 +225,7 @@ install_docker_engine() {
   fi
 
   if getent group docker >/dev/null 2>&1; then
-    if id -nG "$USER" | grep -qw docker; then
+    if grep -qw docker <<<"$(id -nG "$USER")"; then
       :
     else
       sudo usermod -aG docker "$USER"
@@ -312,6 +310,9 @@ install_powerlevel10k_and_plugins() {
     "${OH_MY_ZSH_CUSTOM}/plugins/zsh-syntax-highlighting"
   clone_or_update_git_repo "https://github.com/zsh-users/zsh-completions" \
     "${OH_MY_ZSH_CUSTOM}/plugins/zsh-completions"
+  # .zshrc-ubuntu enables you-should-use; oh-my-zsh warns on every shell if it's missing.
+  clone_or_update_git_repo "https://github.com/MichaelAquilina/zsh-you-should-use.git" \
+    "${OH_MY_ZSH_CUSTOM}/plugins/you-should-use"
 }
 
 install_meslo_nerd_fonts() {
@@ -379,7 +380,12 @@ main() {
     install_brew_packages "${BREW_TERMINAL_PACKAGES[@]}"
   else
     install_brew_packages "${BREW_PACKAGES[@]}"
-    install_docker_engine
+    # Docker Engine comes from Docker's apt repo, never Linuxbrew: brew's docker CLI would
+    # shadow /usr/bin/docker on PATH. The AI box installs Docker + the NVIDIA runtime in
+    # `ai-box docker` and sets SKIP_DOCKER=1 here.
+    if [[ "${SKIP_DOCKER:-0}" != "1" ]]; then
+      install_docker_engine
+    fi
   fi
 
   setup_terminal_experience

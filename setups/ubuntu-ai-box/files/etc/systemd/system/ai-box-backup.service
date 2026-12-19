@@ -1,0 +1,15 @@
+# Managed by dotfiles setups/ubuntu-ai-box
+[Unit]
+Description=ai-box restic backup (configs, Open WebUI data, model manifest; not weights)
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=/etc/local-ai/restic.env
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/local-ai/restic.env
+EnvironmentFile=-/etc/local-ai/alerts.env
+Environment=AI_ROOT=/srv/ai
+ExecStart=/usr/local/sbin/ai-box-backup
+Nice=19
+IOSchedulingClass=idle

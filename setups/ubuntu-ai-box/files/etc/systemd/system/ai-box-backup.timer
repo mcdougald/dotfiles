@@ -1,0 +1,11 @@
+# Managed by dotfiles setups/ubuntu-ai-box
+[Unit]
+Description=Nightly ai-box backup
+
+[Timer]
+OnCalendar=*-*-* 03:30
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/ai-box-health — managed by dotfiles setups/ubuntu-ai-box
+#
+# Run by ai-box-health.timer every 5 min. Alerts on state CHANGES only (bad -> push,
+# recovered -> push), so a long outage doesn't page you every five minutes.
+#
+# /etc/local-ai/alerts.env (optional, mode 600):
+#   NTFY_URL=https://ntfy.sh/<long-random-topic>   NTFY_TOKEN=<optional bearer>
+#   HEARTBEAT_URL=https://hc-ping.com/<uuid>       # pinged every run: silence = box is down
+#   GPU_TEMP_ALERT_C=85   DISK_ALERT_PCT=85
+set -uo pipefail
+
+AI_ROOT="${AI_ROOT:-/srv/ai}"
+STATE_DIR="${STATE_DIRECTORY:-/var/lib/ai-box}"
+STATE="$STATE_DIR/health.state"
+GPU_TEMP_ALERT_C="${GPU_TEMP_ALERT_C:-85}"
+DISK_ALERT_PCT="${DISK_ALERT_PCT:-85}"
+HOST="$(hostname -s)"
+
+mkdir -p "$STATE_DIR"
+touch "$STATE"
+declare -A prev=() now=()
+while IFS='=' read -r k v; do [[ -n "$k" ]] && prev["$k"]="$v"; done <"$STATE"
+last_run="${prev[_last_run]:-$(($(date +%s) - 360))}"
+
+notify() { # title, message, priority (1-5), tags
+  logger -t ai-box-health -- "$1: $2"
+  [[ -n "${NTFY_URL:-}" ]] || return 0
+  curl -fsS -m 10 -o /dev/null \
+    -H "Title: [$HOST] $1" -H "Priority: ${3:-3}" -H "Tags: ${4:-warning}" \
+    ${NTFY_TOKEN:+-H "Authorization: Bearer $NTFY_TOKEN"} \
+    --data-binary "$2" "$NTFY_URL" || logger -t ai-box-health "ntfy push failed"
+}
+
+# Record a check. status: ok | bad. Pushes only on transition.
+check() {
+  local key="$1" status="$2" msg="$3" prio="${4:-4}"
+  local before="${prev[$key]:-ok}"
+  now["$key"]="$status"
+  if [[ "$status" == bad && "$before" != bad ]]; then
+    notify "$key" "$msg" "$prio" warning
+  elif [[ "$status" == ok && "$before" == bad ]]; then
+    notify "$key recovered" "$msg" 2 white_check_mark
+  fi
+}
+
+# ---------------------------------------------------------------- GPU ----
+if nvidia-smi >/dev/null 2>&1; then
+  check gpu-driver ok "nvidia-smi answers"
+  IFS=',' read -r temp pdraw <<<"$(nvidia-smi --query-gpu=temperature.gpu,power.draw --format=csv,noheader,nounits | head -1)"
+  temp="${temp// /}"
+  if [[ "$temp" =~ ^[0-9]+$ ]] && ((temp >= GPU_TEMP_ALERT_C)); then
+    check gpu-temp bad "GPU core ${temp}°C (alert at ${GPU_TEMP_ALERT_C}°C), drawing ${pdraw// /} W" 4
+  else
+    check gpu-temp ok "GPU core ${temp}°C"
+  fi
+  # Thermal / hardware slowdown is a problem; SW power cap alone is expected under load.
+  thr="$(nvidia-smi --query-gpu=clocks_event_reasons.hw_slowdown,clocks_event_reasons.hw_thermal_slowdown,clocks_event_reasons.sw_thermal_slowdown --format=csv,noheader 2>/dev/null \
+      || nvidia-smi --query-gpu=clocks_throttle_reasons.hw_slowdown,clocks_throttle_reasons.hw_thermal_slowdown,clocks_throttle_reasons.sw_thermal_slowdown --format=csv,noheader 2>/dev/null)"
+  if grep -q 'Active' <<<"$thr" && ! grep -q 'Not Active, Not Active, Not Active' <<<"$thr"; then
+    check gpu-throttle bad "GPU slowdown flags (hw, hw_thermal, sw_thermal): $thr" 4
+  else
+    check gpu-throttle ok "no thermal/hardware slowdown"
+  fi
+else
+  check gpu-driver bad "nvidia-smi fails: driver lost or version mismatch (journalctl -k | grep -i nvrm)" 5
+fi
+
+# Xid lines since the last run are events: push each time they appear.
+xids="$(journalctl -k --since "@$last_run" --no-pager -q 2>/dev/null | grep -i 'NVRM: Xid' | tail -3)"
+[[ -n "$xids" ]] && notify "GPU Xid error" "$xids" 5 rotating_light
+
+# --------------------------------------------------------------- disks ---
+for mnt in / "$AI_ROOT"; do
+  mountpoint -q "$mnt" || continue
+  pct="$(df --output=pcent "$mnt" | tail -1 | tr -dc '0-9')"
+  key="disk:${mnt}"
+  if ((pct >= DISK_ALERT_PCT)); then check "$key" bad "$mnt is ${pct}% full" 4; else check "$key" ok "$mnt at ${pct}%"; fi
+done
+for dev in /dev/nvme[0-9]; do
+  [[ -e "$dev" ]] || continue
+  if smartctl -j -H "$dev" 2>/dev/null | jq -e '.smart_status.passed == true' >/dev/null; then
+    check "smart:${dev##*/}" ok "$dev SMART passed"
+  else
+    check "smart:${dev##*/}" bad "$dev SMART health not PASSED (smartctl -a $dev)" 5
+  fi
+done
+
+# ---------------------------------------------------------- containers ---
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  while read -r name st health restarts; do
+    [[ -z "$name" ]] && continue
+    if [[ "$st" != running || "$health" == unhealthy ]]; then
+      check "container:$name" bad "$name is $st (health: $health)" 4
+    else
+      check "container:$name" ok "$name running"
+    fi
+    before="${prev[restarts:$name]:-$restarts}"
+    now["restarts:$name"]="$restarts"
+    ((restarts > before)) && notify "$name restarted" "$name restart count $before -> $restarts" 3 repeat
+  done < <(docker ps -a --filter label=com.docker.compose.project=ai --format '{{.Names}}' \
+    | xargs -r docker inspect -f '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}} {{.RestartCount}}' \
+    | sed 's#^/##')
+fi
+
+# ----------------------------------------------------------------- UPS ---
+if command -v upsc >/dev/null 2>&1 && ups="$(upsc ups@localhost ups.status 2>/dev/null)"; then
+  if [[ "$ups" == *OB* || "$ups" == *LB* ]]; then
+    check ups bad "UPS status $ups, charge $(upsc ups@localhost battery.charge 2>/dev/null)%, runtime $(upsc ups@localhost battery.runtime 2>/dev/null)s" 5
+  else
+    check ups ok "UPS on line power ($ups)"
+  fi
+fi
+
+# ------------------------------------------------------------- tailnet ---
+if command -v tailscale >/dev/null 2>&1; then
+  ts="$(tailscale status --json 2>/dev/null | jq -r '.BackendState // "unknown"')"
+  if [[ "$ts" == Running ]]; then check tailscale ok "tailnet up"; else check tailscale bad "Tailscale state: $ts" 5; fi
+fi
+
+# ------------------------------------------------------------ persist ----
+{
+  for k in "${!now[@]}"; do printf '%s=%s\n' "$k" "${now[$k]}"; done
+  printf '_last_run=%s\n' "$(date +%s)"
+} >"$STATE.tmp" && mv -f "$STATE.tmp" "$STATE"
+
+# Dead-man's switch: report /fail when anything is bad so the dashboard shows it too.
+if [[ -n "${HEARTBEAT_URL:-}" ]]; then
+  suffix=""
+  for k in "${!now[@]}"; do [[ "${now[$k]}" == bad ]] && suffix="/fail" && break; done
+  curl -fsS -m 10 -o /dev/null --retry 2 "${HEARTBEAT_URL}${suffix}" || logger -t ai-box-health "heartbeat ping failed"
+fi
+exit 0

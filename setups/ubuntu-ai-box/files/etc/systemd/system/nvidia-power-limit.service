@@ -1,0 +1,18 @@
+# Managed by dotfiles setups/ubuntu-ai-box
+# Applies GPU_POWER_LIMIT_W from /etc/local-ai/gpu.env at boot. Set it only after the
+# stock baseline is recorded (tracker C13: ~280-300 W for the 3090), then re-measure
+# tokens/s and temperatures.
+[Unit]
+Description=Apply NVIDIA GPU power limit (ai-box)
+After=nvidia-persistenced.service
+Wants=nvidia-persistenced.service
+ConditionPathExists=/etc/local-ai/gpu.env
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/local-ai/gpu.env
+ExecStart=/usr/bin/nvidia-smi --power-limit=${GPU_POWER_LIMIT_W}
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

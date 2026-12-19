@@ -67,7 +67,8 @@ machines and operating systems.
 ```
 ├── .config/                  # XDG configs — see .config/README.md
 │   ├── opencode/             # opencode: config, TUI, AGENTS.md, agents, commands
-│   ├── claude/               # Claude Code settings
+│   ├── claude/               # Claude Code: portable base settings + merge installer, statusline
+│   ├── tmux/ ssh/            # tmux for the SSH dev box; laptop-side `Host devbox` example
 │   ├── agents/               # AGENTS.md template for any repo
 │   ├── copilot/              # GitHub Copilot settings fragment
 │   ├── antigravity/          # Antigravity User settings + keybindings
@@ -79,7 +80,8 @@ machines and operating systems.
 │   ├── ruff/ taplo/          # Formatters/linters
 │   ├── iterm2/ raycast/      # macOS apps
 │   ├── starship.toml         # Starship prompt
-│   └── link-macos.sh         # One-shot symlink installer
+│   ├── link-macos.sh         # One-shot symlink installer (macOS)
+│   └── link-linux.sh         # One-shot symlink installer (headless Linux)
 ├── scripts/
 │   ├── ai/                   # AI/dev environment checks
 │   ├── cloud/                # aws / gcp / fly / vercel / k8s "who am I" helpers
@@ -87,7 +89,8 @@ machines and operating systems.
 │   └── keep-awake.sh         # Keep the machine awake
 ├── setups/
 │   ├── setup_new.sh          # New-machine bootstrap
-│   ├── setup_pop_os_2026.sh  # Full Pop!_OS provisioning
+│   ├── setup_pop_os_2026.sh  # Full Pop!_OS / Ubuntu dev provisioning
+│   ├── ubuntu-ai-box/        # Staged setup for the headless Ubuntu local-AI box (see its README)
 │   └── pop-os                # Entrypoint wrapper (all | terminal | setup | zshrc)
 ├── themes/
 │   ├── iterm/                # iTerm2 color schemes
@@ -130,6 +133,20 @@ machines and operating systems.
    - IntelliJ IDEA → Settings → Editor → Color Scheme
    - Gear icon → "Import Scheme" → any `.icls` file in `themes/`
 
+### Headless Ubuntu local-AI box
+
+A 24/7 Ubuntu Server box (RTX 3090, Ollama + Open WebUI, Tailscale-only, SSH dev
+workstation). It's provisioned in gated stages that follow the build runbook:
+
+```bash
+cd setups/ubuntu-ai-box
+./ai-box check     # read-only acceptance report; run between stages
+./ai-box base | nvidia | access | docker | stack | bench <model> | ops | devbox
+```
+
+See [`setups/ubuntu-ai-box/README.md`](setups/ubuntu-ai-box/README.md). Laptop side: copy
+[`.config/ssh/config.devbox.example`](.config/ssh/config.devbox.example) into `~/.ssh/config`.
+
 ## 🤖 AI Coding Agents
 
 Agent config is first-class here, and the tools are wired to share one set of conventions.
@@ -137,7 +154,7 @@ Agent config is first-class here, and the tools are wired to share one set of co
 | Tool | Config | Notes |
 | --- | --- | --- |
 | [opencode](https://opencode.ai) | [`.config/opencode/`](.config/opencode/README.md) | Runtime + TUI config, global `AGENTS.md`, custom subagents (`@review`, `@debug`) and commands (`/commit`, `/review`, `/test`, `/explain`). |
-| [Claude Code](https://claude.com/claude-code) | `.config/claude/settings.json` | Model, effort level, statusline, plugin marketplaces. |
+| [Claude Code](https://claude.com/claude-code) | [`.config/claude/`](.config/README.md#claude-code-claude) | Portable base settings (model, effort, statusline, secret `deny` rules) **merged** into `~/.claude/settings.json` by `install.sh`, so tool-injected hooks survive. |
 | GitHub Copilot | `.config/copilot/`, `.config/.vscode/user-settings.json` | Settings fragment for VS Code / Cursor. |
 | [Antigravity](https://antigravity.google/) | `.config/antigravity/User/` | VS Code–style settings and keybindings. |
 | Any repo | [`.config/agents/AGENTS.md`](.config/agents/AGENTS.md) | Drop-in template for shared, tool-agnostic project instructions. |

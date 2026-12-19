@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/ai-box-notify — managed by dotfiles setups/ubuntu-ai-box
+# NUT's NOTIFYCMD: upsmon calls it with the message as $1 and NOTIFYTYPE in the env.
+# Runs as the nut user, so it reads the ntfy settings from a copy NUT can read, if any.
+set -uo pipefail
+msg="${1:-UPS event}"
+type="${NOTIFYTYPE:-EVENT}"
+logger -t ai-box-ups "$type: $msg"
+for f in /etc/local-ai/alerts.env /etc/nut/alerts.env; do
+  # shellcheck disable=SC1090
+  [[ -r "$f" ]] && . "$f"
+done
+[[ -n "${NTFY_URL:-}" ]] || exit 0
+prio=4; tags=electric_plug
+case "$type" in ONLINE) prio=2; tags=white_check_mark ;; LOWBATT|FSD|SHUTDOWN) prio=5; tags=rotating_light ;; esac
+curl -fsS -m 10 -o /dev/null -H "Title: [$(hostname -s)] UPS $type" -H "Priority: $prio" -H "Tags: $tags" \
+  ${NTFY_TOKEN:+-H "Authorization: Bearer $NTFY_TOKEN"} --data-binary "$msg" "$NTFY_URL" || true

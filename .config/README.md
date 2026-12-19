@@ -68,9 +68,26 @@ agents and commands. Verify with `opencode debug config`.
 ## Claude Code (`~/.claude`)
 
 ```bash
-mkdir -p ~/.claude
-ln -sfn "$DOTFILES/.config/claude/settings.json" ~/.claude/settings.json
+bash "$DOTFILES/.config/claude/install.sh" --check   # show drift, change nothing
+bash "$DOTFILES/.config/claude/install.sh"           # merge + link (backs up first)
 ```
+
+**Merged, not symlinked.** `~/.claude/settings.json` is also written by Claude Code
+(`/config`, `/effort`, `/permissions`) and by hook integrations (rtk, herdr, superset, orca,
+iTerm2) that write absolute, machine-specific paths. Claude Code has no include or extends
+key. A symlink would either let those tools rewrite the repo file or wipe their hooks. So
+`install.sh` deep-merges the portable base into the live file:
+
+| File | Role |
+| --- | --- |
+| `claude/settings.json` | Portable base: `$schema`, model, effort, statusline, plugin marketplace, and `ask`/`deny` rules for secrets (SSH keys, cloud and `gh` tokens, `.env*`, `/etc/local-ai`) |
+| `claude/settings.linux.json` | Linux overlay: `autoUpdatesChannel: stable` for the 24/7 dev box |
+| `claude/statusline-command.sh` | Statusline script, symlinked into `~/.claude/` |
+| `claude/CLAUDE.md` | Global memory. Seeded on a new machine, drift-reported on existing ones (codegraph and rtk co-manage it) |
+
+On merge, base scalars win. `permissions.allow`/`ask`/`deny` are unioned. Hooks, `autoMode`,
+`modelSettings` and theme stay machine-local. A key deleted from the base isn't removed from
+machines that already have it. Remove it with `/config`.
 
 Project-level rules live in each repo’s `CLAUDE.md`. For a reusable template, see `agents/AGENTS.md`; opencode also reads `CLAUDE.md` via its `instructions` setting, so one file covers both.
 
@@ -129,12 +146,33 @@ Standard XDG locations — link the directory or the single file into
 | `ruff/ruff.toml` | [Ruff](https://docs.astral.sh/ruff/) | Python lint/format defaults. |
 | `taplo/taplo.toml` | [Taplo](https://taplo.tamasfe.dev) | TOML formatter. |
 
+## tmux
+
+`tmux/tmux.conf` → `~/.config/tmux/tmux.conf`. Prefix stays `C-b`. It turns on extended keys
+so Shift+Enter reaches Claude Code, OSC 52 clipboard over SSH, 100k history, and the host name
+in the status bar.
+
+## SSH to the dev box
+
+`ssh/config.devbox.example`: one `Host devbox` block (tailnet MagicDNS, `ForwardAgent no`,
+connection reuse). The terminal, Remote-SSH, git and mosh all use it.
+
+## One-shot Linux linker
+
+```bash
+bash "$DOTFILES/.config/link-linux.sh"
+```
+
+Headless-safe. Links tmux, git ignore, bat, fd, ripgrep, lazygit, helix, zellij, mise, direnv,
+starship, herdr and opencode into XDG paths, then runs `claude/install.sh`. Used by
+`setups/ubuntu-ai-box/ai-box devbox`.
+
 ## One-shot macOS linker
 
 ```bash
 bash "$DOTFILES/.config/link-macos.sh"
 ```
 
-Links Zed, Herdr, Claude Code, opencode, and Antigravity. Review the script before
+Links Zed, Herdr, tmux, opencode, and Antigravity, and merges Claude Code settings. Review the script before
 running; it retargets existing symlinks and backs up real files it replaces
 (`<name>.backup-<timestamp>`).

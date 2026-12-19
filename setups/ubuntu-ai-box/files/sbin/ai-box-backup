@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/ai-box-backup — managed by dotfiles setups/ubuntu-ai-box
+#
+# Backs up what can't be re-downloaded (runbook Task 14): the compose manifest and .env,
+# Open WebUI data (with an online-consistent SQLite copy), LiteLLM config, /etc/local-ai,
+# NUT and sshd drop-ins, the ops log, and a MANIFEST of model names/digests — not weights.
+#
+# /etc/local-ai/restic.env (mode 600): RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE (or
+# RESTIC_PASSWORD), plus backend credentials (e.g. AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY
+# for R2/B2/S3). Restore drill: restic restore latest --target /tmp/restore-test
+set -euo pipefail
+
+AI_ROOT="${AI_ROOT:-/srv/ai}"
+HOST="$(hostname -s)"
+
+fail() {
+  logger -t ai-box-backup "FAILED: $1"
+  if [[ -n "${NTFY_URL:-}" ]]; then
+    curl -fsS -m 10 -o /dev/null -H "Title: [$HOST] backup failed" -H "Priority: 4" -H "Tags: floppy_disk,warning" \
+      ${NTFY_TOKEN:+-H "Authorization: Bearer $NTFY_TOKEN"} --data-binary "$1" "$NTFY_URL" || true
+  fi
+  exit 1
+}
+trap 'fail "line $LINENO: $BASH_COMMAND"' ERR
+
+# Model manifest instead of weights.
+mkdir -p "$AI_ROOT/manifests"
+if curl -fsS -m 5 http://127.0.0.1:11434/api/tags -o "$AI_ROOT/manifests/ollama-models.json.tmp"; then
+  mv -f "$AI_ROOT/manifests/ollama-models.json.tmp" "$AI_ROOT/manifests/ollama-models.json"
+fi
+
+# Consistent copy of Open WebUI's SQLite DB while it runs (sqlite3 .backup is online-safe).
+if [[ -f "$AI_ROOT/open-webui/webui.db" ]] && command -v sqlite3 >/dev/null; then
+  sqlite3 "$AI_ROOT/open-webui/webui.db" ".backup '$AI_ROOT/open-webui/webui.db.backup'"
+fi
+
+paths=()
+for p in "$AI_ROOT/compose.yaml" "$AI_ROOT/.env" "$AI_ROOT/open-webui" "$AI_ROOT/litellm" \
+         "$AI_ROOT/manifests" "$AI_ROOT/ops-log.md" /etc/local-ai /etc/nut /etc/ssh/sshd_config.d \
+         /etc/docker/daemon.json; do
+  [[ -e "$p" ]] && paths+=("$p")
+done
+
+restic backup --tag ai-box --host "$HOST" \
+  --exclude "$AI_ROOT/open-webui/cache" \
+  --exclude "$AI_ROOT/ollama" \
+  "${paths[@]}"
+restic forget --tag ai-box --host "$HOST" --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+restic check --read-data-subset=2%
+logger -t ai-box-backup "ok: ${#paths[@]} paths"

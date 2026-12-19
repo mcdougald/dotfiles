@@ -1,0 +1,12 @@
+# Managed by dotfiles setups/ubuntu-ai-box
+[Unit]
+Description=ai-box health check (GPU, disks, containers, UPS, tailnet) with push alerts
+After=docker.service tailscaled.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/local-ai/alerts.env
+Environment=AI_ROOT=/srv/ai
+StateDirectory=ai-box
+ExecStart=/usr/local/sbin/ai-box-health
+Nice=10

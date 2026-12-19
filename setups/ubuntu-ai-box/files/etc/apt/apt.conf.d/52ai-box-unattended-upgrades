@@ -1,0 +1,27 @@
+// Managed by dotfiles setups/ubuntu-ai-box
+//
+// Security updates install unattended, except the pieces that can take the GPU away
+// mid-run on a box you may not touch for a week: the NVIDIA driver branch and the
+// kernel (plus the modules built for it). Move those in an attended session at the
+// console or KVM:  sudo apt-mark unhold <nvidia pkgs> && sudo apt full-upgrade && sudo reboot
+// Entries are Python regexes matched from the start of the package name.
+Unattended-Upgrade::Package-Blacklist {
+    "nvidia-";
+    "libnvidia-";
+    "xserver-xorg-video-nvidia";
+    "linux-image-";
+    "linux-headers-";
+    "linux-modules-";
+    "linux-generic";
+    "linux-signed";
+    "linux-objects-nvidia";
+};
+
+// Never reboot on our own: a LUKS box stops at the passphrase prompt until someone
+// types it (or a proven remote-unlock path exists). Reboots stay attended.
+Unattended-Upgrade::Automatic-Reboot "false";
+
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "false";
+Unattended-Upgrade::SyslogEnable "true";

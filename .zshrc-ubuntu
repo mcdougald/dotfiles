@@ -5,6 +5,13 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
 
+# Linuxbrew first, so oh-my-zsh plugins and the hooks below find brew-installed tools.
+# (setups/pop-os copies this file over ~/.zshrc, so anything the setup script appended
+# to the old ~/.zshrc must live here.)
+if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+  eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+fi
+
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
 
@@ -277,6 +284,42 @@ fi
 if command -v mise &>/dev/null; then
   eval "$(mise activate zsh)"
 fi
+
+# Per-directory env, smarter cd, searchable history (installed by setups/setup_pop_os_2026.sh)
+command -v direnv &>/dev/null && eval "$(direnv hook zsh)"
+command -v zoxide &>/dev/null && eval "$(zoxide init zsh)"
+command -v atuin  &>/dev/null && eval "$(atuin init zsh --disable-up-arrow)"
+
+# Configs linked by .config/link-linux.sh
+[[ -f "$HOME/.config/ripgrep/config" ]] && export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/config"
+# Ubuntu ships fd as fdfind
+if ! command -v fd &>/dev/null && command -v fdfind &>/dev/null; then
+  alias fd='fdfind'
+fi
+
+# --- Headless dev box (setups/ubuntu-ai-box) -------------------------------------
+# tm: attach to (or create) a persistent tmux session. Builds and Claude Code runs live
+# here so a dropped SSH connection kills nothing. `tm` alone uses the session "main".
+tm() {
+  local name="${1:-main}"
+  if [[ -n "$TMUX" ]]; then
+    tmux has-session -t "$name" 2>/dev/null || tmux new-session -d -s "$name"
+    tmux switch-client -t "$name"
+  else
+    tmux new-session -A -s "$name"
+  fi
+}
+if command -v nvidia-smi &>/dev/null; then
+  alias gpu='watch -n1 nvidia-smi'
+  alias gpumon='nvidia-smi dmon -s pucvmet'
+  alias gpuq='nvidia-smi --query-gpu=name,temperature.gpu,power.draw,power.limit,memory.used,memory.total,utilization.gpu,clocks_event_reasons.active --format=csv'
+fi
+if [[ -f /srv/ai/compose.yaml ]]; then
+  alias aistack='sudo docker compose -p ai --project-directory /srv/ai'
+  alias ollama='sudo docker exec -it ollama ollama'
+  export OLLAMA_HOST="http://127.0.0.1:11434"
+fi
+[[ -x "$HOME/workspace/dotfiles/setups/ubuntu-ai-box/ai-box" ]] && alias ai-box="$HOME/workspace/dotfiles/setups/ubuntu-ai-box/ai-box"
 
 # Starship prompt (alternative to p10k - comment out if using p10k)
 # if command -v starship &>/dev/null; then

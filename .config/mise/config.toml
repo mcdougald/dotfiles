@@ -1,6 +1,9 @@
+# ~/.config/mise/config.toml — global runtime defaults (projects pin their own in mise.toml)
 [tools]
-node = "18"
-python = ["3.11", "3.10", "3.9", "3.8"]
+# Node 18 and Python 3.8/3.9 are past end-of-life; track current supported lines instead.
+node = "lts"
+python = ["3.13", "3.12"]
+# Old global CDK pins kept for the projects that still expect them; bump when those move.
 "npm:aws-cdk" = "2.66.0"
 "npm:aws-cdk-lib" = "2.66.0"
 
